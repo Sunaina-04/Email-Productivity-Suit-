@@ -7,11 +7,14 @@ import tkinter as tk
 import smtplib
 from email.message import EmailMessage
 from tkinter import ttk
+import csv
+import time
 
 # CONFIGURATION
 
 SMTP_HOST = "smtp.gmail.com"
 SMTP_PORT = 587
+CSV_PATH = "students.csv"
 
 # PURE EMAIL FUNCTION
 
@@ -32,6 +35,13 @@ def send_email(sender, password, recipient, subject, body):
         smtp.login(sender, password)
         smtp.send_message(msg)
 
+def personalize(template, row):
+    """Fills the placeholder using csv file's row"""
+    try:
+        return template.format(**row)
+    except KeyError as e:
+        raise ValueError(f"Template references {e} but the CSV has no such column.")
+
 # THE APP CLASS
 
 class EmailSenderApp:
@@ -49,12 +59,15 @@ class EmailSenderApp:
         self.to_var = tk.StringVar()
         self.subject_var = tk.StringVar()
 
+        self.recipients = []
+        self.load_recipients()
+
         self.build_ui()
 
     def build_ui(self):
         """Form labels for GUI"""
         #   - Title label at the top
-        title = tk.Label(self.root, text = "EmailSenderApp",font=("Arial", 16, "bold"))
+        title = tk.Label(self.root, text = "Email Sender",font=("Arial", 16, "bold"))
         title.pack(pady=(10,4))
 
         #form
@@ -84,13 +97,16 @@ class EmailSenderApp:
         subject = ttk.Entry(frame,textvariable = self.subject_var, width =50)
         subject.grid(row=4, column=1, sticky="ew", pady=(0, 4))
 
-        # body
-        tk.Label(frame, text="Body:", ).grid(row=5, column=0, sticky="nw", pady=(8, 4))
-        self.body_text = tk.Text(frame, width = 50, height = 10, wrap = "word")
-        self.body_text.grid(row = 5, column = 1, sticky = "nsew", pady=(8,4))
+        content = tk.Frame(self.root)
+        content.pack(padx = 20, pady =(0,10), fill = "both", expand = True)
+        content.columnconfigure(0,weight = 1, uniform = "half")
+        content.columnconfigure(1, weight= 1, uniform="half")
+        content.rowconfigure(1,weight = 1)
 
-        frame.columnconfigure(1, weight=1)
-        frame.rowconfigure(5,weight = 1)
+        # body
+        tk.Label(content, text="Body:", ).grid(row=0, column=0, sticky="w", pady=(8, 4))
+        self.body_text = tk.Text(content, width = 1, height = 10, wrap = "word")
+        self.body_text.grid(row = 1, column = 0, sticky = "nsew", padx=(0,5))
 
         # Buttons
         button_bar = tk.Frame(self.root)
@@ -103,6 +119,38 @@ class EmailSenderApp:
 
         self.status_var = tk.StringVar(value = "Ready. Fill in the form and click Send.")
         tk.Label(self.root, textvariable=self.status_var, anchor = "w", bd=1, relief = "sunken", padx = 8, pady = 4).pack(fill= "x", side = "bottom")
+
+        tk.Label(content, text="Live Preview:", ).grid(row=0, column=1, sticky="w", pady=(8, 4))
+        self.preview_text = tk.Text(content, width=1, height=10, wrap="word")
+        self.preview_text.grid(row=1, column=1, sticky="nsew", padx=(5, 0))
+
+        frame.pack(padx = 20, pady = 10, fill = "x")
+
+        subject.bind("<KeyRelease>", lambda _e: self.refresh_preview())
+        self.body_text.bind("<KeyRelease>", lambda _e: self.refresh_preview())
+
+        title = tk.Label(content, text="Logs", font=("Arial", 12, "bold"))
+        tk.Label(frame, text="Logs:", ).grid(row=5, column=0, sticky="w", pady=(0, 4))
+        self.log_text = ttk.Entry(frame, textvariable=self.subject_var, width=50)
+        self.log_text.grid(row=5, column=0, sticky="w", pady=(0, 4))
+
+
+    def refresh_preview(self):
+        if not self.recipients:
+            self.preview_text.delete("1.0", "end")
+            return
+        first = self.recipients[0]
+        try:
+            subject = personalize(self.subject_var.get(), first)
+            body = personalize(self.body_text.get("1.0", "end-1c"), first)
+        except ValueError as e:
+            self.preview_text.delete("1.0", "end")
+            self.preview_text.insert("1.0", f"⚠️{e}")
+            return
+
+        preview = f"To: {first['email']}\nSubject: {subject}\n\n{body}"
+        self.preview_text.delete("1.0", "end")
+        self.preview_text.insert("1.0", preview)
 
     # Validations
     def validate(self):
@@ -164,6 +212,41 @@ class EmailSenderApp:
         self.subject_var.set("")
         self.body_text.delete("1.0", "end")
         self.set_status("Form cleared.")
+# -------added this here as it seems more like a part of actions like send all would be an action rather than a pure email function which makes me wonder why send_email will be part of pure email function and if it should be here or there?
+    def send_all(self):
+        sender= self.from_var.get().strip()
+        password = self.password_var.get()
+        subject_template = self.subject_var.get()
+        body_template = self.body_text.get("1.0", "end-1c")
+
+        successes = 0
+        failures = 0
+        total = len(self.recipients)
+
+        self.log(f"Sending to {total} recipients...")
+
+        for i, row in enumerate(self.recipients, 1):
+            recipient = row.get("email", "").strip()
+
+            try:
+                subject = personalize(subject_template, row)
+                body = personalize(body_template, row)
+                send_email(sender, password, recipient, subject, body)
+                self.log(f" [{i}/{total}] {recipient:<30} -> ✓ sent")
+                successes += 1
+            except Exception as e:
+                self.log(f" [{i}/total] {recipient:<30} -> ✗ {e}")
+                failures += 1
+
+            time.sleep(1)
+        self.log(f"\nDone. {successes} sent, {failures} failed.")
+
+    def load_recipients(self):
+        """Loads header and values from csv file"""
+        with open(CSV_PATH, encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            self.fieldnames = reader.fieldnames
+            self.recipients = list(reader)
 
  # MAIN
 def main():

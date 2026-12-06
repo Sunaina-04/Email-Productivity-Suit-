@@ -1,0 +1,6 @@
+email,first_name,course,amount
+alice@example.com,Alice,Python Bootcamp,250
+bob@example.com,Bob,Data Science 101,180
+carol@example.com,Carol,Web Dev Foundations,200
+missing@example.com,,missing example line,200
+david@example.com,David,Python Bootcamp,250
