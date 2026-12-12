@@ -58,6 +58,10 @@ class EmailSenderApp:
         self.password_var = tk.StringVar()
         self.to_var = tk.StringVar()
         self.subject_var = tk.StringVar()
+        self.body_text = None
+        self.status_var = None
+        self.preview_text = None
+        self.log_text = None
 
         self.recipients = []
         self.load_recipients()
@@ -72,7 +76,7 @@ class EmailSenderApp:
 
         #form
         frame = tk.Frame(self.root)
-        frame.pack(padx=20, pady=10, fill="both", expand=True)
+        frame.pack(padx=20, pady=10, fill="x")
 
         # from_var
         tk.Label(frame, text = "From(Your Gmail):",).grid(row = 0, column =0, sticky="w",pady = (0,4))
@@ -116,26 +120,27 @@ class EmailSenderApp:
 
         tk.Button(button_bar, text="\U0001F9F9 CLEAR", command=self.on_clear, font=("Arial", 13, "bold"), padx=20,
               pady=8).pack(side="left", padx=5)
+        tk.Button(button_bar, text = "\U0001F4E4 SEND EMAIL", command = self.send_all,font = ("Arial",13,"bold"), padx = 20, pady = 8).pack(side = "left", padx = 5)
 
         self.status_var = tk.StringVar(value = "Ready. Fill in the form and click Send.")
         tk.Label(self.root, textvariable=self.status_var, anchor = "w", bd=1, relief = "sunken", padx = 8, pady = 4).pack(fill= "x", side = "bottom")
 
+        subject.bind("<KeyRelease>", lambda _e: self.refresh_preview())
+        self.body_text.bind("<KeyRelease>", lambda _e: self.refresh_preview())
+
+        # live preview
         tk.Label(content, text="Live Preview:", ).grid(row=0, column=1, sticky="w", pady=(8, 4))
         self.preview_text = tk.Text(content, width=1, height=10, wrap="word")
         self.preview_text.grid(row=1, column=1, sticky="nsew", padx=(5, 0))
 
-        frame.pack(padx = 20, pady = 10, fill = "x")
-
-        subject.bind("<KeyRelease>", lambda _e: self.refresh_preview())
-        self.body_text.bind("<KeyRelease>", lambda _e: self.refresh_preview())
-
-        title = tk.Label(content, text="Logs", font=("Arial", 12, "bold"))
-        tk.Label(frame, text="Logs:", ).grid(row=5, column=0, sticky="w", pady=(0, 4))
-        self.log_text = ttk.Entry(frame, textvariable=self.subject_var, width=50)
-        self.log_text.grid(row=5, column=0, sticky="w", pady=(0, 4))
-
+        # log
+        log_title = tk.Label(content, text="Logs", font=("Arial", 12, "bold"))
+        log_title.grid(row = 2, column =0, columnspan = 2, sticky = "w", pady =(8,4))
+        self.log_text = tk.Text(content,height = 6, wrap = "word")
+        self.log_text.grid(row=3, column=0, sticky="w", columnspan = 2)
 
     def refresh_preview(self):
+        """Displays preview of first recipient's email"""
         if not self.recipients:
             self.preview_text.delete("1.0", "end")
             return
@@ -196,7 +201,7 @@ class EmailSenderApp:
             self.set_status(f"\u2713 Email sent to {recipient}")
 
         except smtplib.SMTPAuthenticationError:
-            self.set_status("u\2717 Authentication failed: Check your Gmail address and App Password.(Reminder: No spaces.)")
+            self.set_status("\u2717 Authentication failed: Check your Gmail address and App Password.(Reminder: No spaces.)")
         except smtplib.SMTPRecipientsRefused as e:
             self.set_status(f"\u2717 Recipient refused: {e} ")
         except smtplib.SMTPException as e:
@@ -212,8 +217,12 @@ class EmailSenderApp:
         self.subject_var.set("")
         self.body_text.delete("1.0", "end")
         self.set_status("Form cleared.")
-# -------added this here as it seems more like a part of actions like send all would be an action rather than a pure email function which makes me wonder why send_email will be part of pure email function and if it should be here or there?
+
     def send_all(self):
+        """Send personalized email to every recipient in self.recipient, one by one.
+
+         Writes one log line per recipient, and ends with a sent/failed count.
+         """
         sender= self.from_var.get().strip()
         password = self.password_var.get()
         subject_template = self.subject_var.get()
@@ -235,7 +244,7 @@ class EmailSenderApp:
                 self.log(f" [{i}/{total}] {recipient:<30} -> ✓ sent")
                 successes += 1
             except Exception as e:
-                self.log(f" [{i}/total] {recipient:<30} -> ✗ {e}")
+                self.log(f" [{i}/{total}] {recipient:<30} -> ✗ {e}")
                 failures += 1
 
             time.sleep(1)
@@ -243,11 +252,19 @@ class EmailSenderApp:
 
     def load_recipients(self):
         """Loads header and values from csv file"""
-        with open(CSV_PATH, encoding="utf-8") as f:
-            reader = csv.DictReader(f)
-            self.fieldnames = reader.fieldnames
-            self.recipients = list(reader)
+        try:
+            with open(CSV_PATH, encoding="utf-8-sig", newline ="") as f:
+                reader = csv.DictReader(f)
+                self.fieldnames = reader.fieldnames
+                self.recipients = list(reader)
+        except OSError as e:
+            print(f"File not found, error : {e}")
 
+    def log(self, message):
+        """Catches the message and sends log to the log_text field"""
+        self.log_text.insert("end", message + "\n")
+        self.log_text.see("end")
+        self.root.update_idletasks()
  # MAIN
 def main():
     """ starts the main application loop"""
