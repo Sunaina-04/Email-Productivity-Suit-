@@ -9,6 +9,7 @@ from email.message import EmailMessage
 from tkinter import ttk
 import csv
 import time
+import ai_email_assistant
 
 # CONFIGURATION
 
@@ -51,7 +52,7 @@ class EmailSenderApp:
     def __init__(self, root):
         self.root = root
         self.root.title ("EmailSenderApp")
-        self.root.geometry("700x550")
+        self.root.geometry("800x900")
         self.root.minsize (200,200)
 
         self.from_var = tk.StringVar()
@@ -69,75 +70,102 @@ class EmailSenderApp:
         self.build_ui()
 
     def build_ui(self):
-        """Form labels for GUI"""
-        #   - Title label at the top
-        title = tk.Label(self.root, text = "Email Sender",font=("Arial", 16, "bold"))
-        title.pack(pady=(10,4))
+        """Form labels and layout matching the AI Email Assistant design."""
+        self.root.title("AI Email Assistant")
 
-        #form
+        # Title label at the top
+        title = tk.Label(self.root, text="AI EMAIL ASSISTANT", font=("Arial", 16, "bold"))
+        title.pack(pady=(12, 8))
+
+        # Top form (From, App Password,To)
         frame = tk.Frame(self.root)
-        frame.pack(padx=20, pady=10, fill="x")
+        frame.pack(padx=20, pady=(0, 10), fill="x")
+        frame.columnconfigure(1, weight=1)
 
-        # from_var
-        tk.Label(frame, text = "From(Your Gmail):",).grid(row = 0, column =0, sticky="w",pady = (0,4))
-        from_var = tk.Entry(frame, textvariable = self.from_var, width = 50)
-        from_var.grid(row = 0, column =1,sticky="ew", pady = (0,4))
+        tk.Label(frame, text="From (Gmail):", font=("Arial", 10)).grid(
+            row=0, column=0, sticky="w", padx=(0, 10), pady=4
+        )
+        tk.Entry(frame, textvariable=self.from_var).grid(
+            row=0, column=1, sticky="ew", pady=4
+        )
 
-        # password
-        tk.Label(frame, text="Password:", ).grid(row=1, column=0, sticky="w",pady = (0,4))
-        password = ttk.Entry(frame, textvariable = self.password_var,width = 50, show="\u2022",)
-        password.grid(row=1, column=1, sticky="ew")
-        tk.Label(frame, text="(16-digit Gmail App Password \u2014 see Setup)",
-                 fg="#666666", font=("Arial", 8)).grid(
-            row=2, column=1, sticky="w", pady=(0, 8))
+        tk.Label(frame, text="App Password:", font=("Arial", 10)).grid(
+            row=1, column=0, sticky="w", padx=(0, 10), pady=4
+        )
+        ttk.Entry(frame, textvariable=self.password_var, show="\u2022").grid(
+            row=1, column=1, sticky="ew", pady=4
+        )
 
-        # to_var
-        tk.Label(frame, text="To:", ).grid(row=3, column=0, sticky="w", pady=(0,4))
-        to_var = ttk.Entry(frame, textvariable = self.to_var, width =50)
-        to_var.grid(row=3, column=1, sticky="ew", pady = (0,4))
+        tk.Label(frame, text="To:", font=("Arial", 10)).grid(
+            row=2, column=0, sticky="w", padx=(0, 10), pady=4
+        )
+        ttk.Entry(frame, textvariable=self.to_var).grid(
+            row=2, column=1, sticky="ew", pady=4
+        )
 
-        #subject
-        tk.Label(frame, text="Subject:", ).grid(row=4, column=0, sticky="w",pady=(0,4))
-        subject = ttk.Entry(frame,textvariable = self.subject_var, width =50)
-        subject.grid(row=4, column=1, sticky="ew", pady=(0, 4))
+        # Rough Draft section
+        tk.Label(self.root, text="YOUR ROUGH DRAFT", font=("Arial", 10, "bold")).pack(
+            anchor="w", padx=20, pady=(10, 4)
+        )
+        self.rough_text = tk.Text(self.root, height=4, wrap="word")
+        self.rough_text.pack(fill="x", padx=20)
 
-        content = tk.Frame(self.root)
-        content.pack(padx = 20, pady =(0,10), fill = "both", expand = True)
-        content.columnconfigure(0,weight = 1, uniform = "half")
-        content.columnconfigure(1, weight= 1, uniform="half")
-        content.rowconfigure(1,weight = 1)
+        # Tone buttons row
+        tone_bar = tk.Frame(self.root)
+        tone_bar.pack(pady=10)
+        tk.Label(tone_bar, text="Tone:", font=("Arial", 10, "bold")).pack(
+            side="left", padx=(0, 8)
+        )
+        for tone in ai_email_assistant.TONES:
+            tk.Button(
+                tone_bar,
+                text=tone,
+                width=10,
+                command=lambda t=tone: self.rewrite(t),
+            ).pack(side="left", padx=4)
 
-        # body
-        tk.Label(content, text="Body:", ).grid(row=0, column=0, sticky="w", pady=(8, 4))
-        self.body_text = tk.Text(content, width = 1, height = 10, wrap = "word")
-        self.body_text.grid(row = 1, column = 0, sticky = "nsew", padx=(0,5))
+        # Polished Email section
+        tk.Label(
+            self.root,
+            text="POLISHED EMAIL (edit before sending)",
+            font=("Arial", 10, "bold"),
+        ).pack(anchor="w", padx=20, pady=(8, 4))
 
-        # Buttons
+        subject_frame = tk.Frame(self.root)
+        subject_frame.pack(fill="x", padx=20, pady=(0, 6))
+        tk.Label(subject_frame, text="Subject:", font=("Arial", 10)).pack(
+            side="left", padx=(0, 8)
+        )
+        self.subject_entry = tk.Entry(subject_frame, textvariable=self.subject_var)
+        self.subject_entry.pack(side="left", fill="x", expand=True)
+
+        self.polished_text = tk.Text(self.root, height=10, wrap="word")
+        self.polished_text.pack(fill="both", expand=True, padx=20, pady=(0, 10))
+        self.body_text = self.polished_text
+
+        # Send button
         button_bar = tk.Frame(self.root)
-        button_bar.pack(pady=10)
+        button_bar.pack(pady=(0, 10))
+        tk.Button(
+            button_bar,
+            text="\U0001F4E4 SEND EMAIL",
+            command=self.on_send,
+            font=("Arial", 12, "bold"),
+            padx=24,
+            pady=6,
+        ).pack()
 
-        tk.Button(button_bar, text= "\U0001F4E4 SEND EMAIL", command=self.on_send, font = ("Arial",13,"bold"), padx = 20, pady = 8).pack(side = "left", padx = 5)
-
-        tk.Button(button_bar, text="\U0001F9F9 CLEAR", command=self.on_clear, font=("Arial", 13, "bold"), padx=20,
-              pady=8).pack(side="left", padx=5)
-        tk.Button(button_bar, text = "\U0001F4E4 SEND EMAIL", command = self.send_all,font = ("Arial",13,"bold"), padx = 20, pady = 8).pack(side = "left", padx = 5)
-
-        self.status_var = tk.StringVar(value = "Ready. Fill in the form and click Send.")
-        tk.Label(self.root, textvariable=self.status_var, anchor = "w", bd=1, relief = "sunken", padx = 8, pady = 4).pack(fill= "x", side = "bottom")
-
-        subject.bind("<KeyRelease>", lambda _e: self.refresh_preview())
-        self.body_text.bind("<KeyRelease>", lambda _e: self.refresh_preview())
-
-        # live preview
-        tk.Label(content, text="Live Preview:", ).grid(row=0, column=1, sticky="w", pady=(8, 4))
-        self.preview_text = tk.Text(content, width=1, height=10, wrap="word")
-        self.preview_text.grid(row=1, column=1, sticky="nsew", padx=(5, 0))
-
-        # log
-        log_title = tk.Label(content, text="Logs", font=("Arial", 12, "bold"))
-        log_title.grid(row = 2, column =0, columnspan = 2, sticky = "w", pady =(8,4))
-        self.log_text = tk.Text(content,height = 6, wrap = "word")
-        self.log_text.grid(row=3, column=0, sticky="w", columnspan = 2)
+        # Status bar
+        self.status_var = tk.StringVar(value="Ready. Fill in the form and click Send.")
+        tk.Label(
+            self.root,
+            textvariable=self.status_var,
+            anchor="w",
+            bd=1,
+            relief="sunken",
+            padx=8,
+            pady=4,
+        ).pack(fill="x", side="bottom")
 
     def refresh_preview(self):
         """Displays preview of first recipient's email"""
@@ -265,7 +293,30 @@ class EmailSenderApp:
         self.log_text.insert("end", message + "\n")
         self.log_text.see("end")
         self.root.update_idletasks()
- # MAIN
+
+    def rewrite(self, tone_name):
+        """Rewrite the rough draft in the chosen tone and suggest a subject."""
+        draft = self.rough_text.get("1.0", "end-1c").strip()
+        if not draft:
+            self.set_status("\u2717 Please write a rough draft first.")
+            return
+        self.set_status("✨ Thinking...")
+        try:
+            llm = ai_email_assistant.get_llm()
+            polished = ai_email_assistant.polish_email(llm, draft, tone_name)
+            subject = ai_email_assistant.suggest_subject(llm, polished)
+        except ValueError as e:
+            self.set_status(f"\u2717 {e}")
+            return
+        except Exception as e:
+            self.set_status(f"\u2717 AI request failed: {e}")
+            return
+        self.polished_text.delete("1.0", "end")
+        self.polished_text.insert("1.0", polished)
+        self.subject_var.set(subject)
+        self.set_status(f"\u2713 Rewritten in a {tone_name} tone. Edit it, then send.")
+
+# MAIN
 def main():
     """ starts the main application loop"""
     root = tk.Tk()
