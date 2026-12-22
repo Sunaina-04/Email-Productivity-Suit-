@@ -42,7 +42,7 @@ The AI and email logic live in plain functions with no GUI code, so they can be 
 ### Install
 
 ```bash
-git clone https://github.com/Sunaina-04/uca_2026.git
+git clone [https://github.com/Sunaina-04/uca_2026.git](https://github.com/Sunaina-04/Email-Productivity-Suit-.git)
 cd <your-repo-folder>
 
 python -m venv venv
